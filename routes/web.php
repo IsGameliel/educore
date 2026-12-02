@@ -351,6 +351,7 @@ Route::middleware([
         Route::get('/class-schedules/courses/filtered', [ClassScheduleController::class, 'getFilteredCourses'])
             ->name('class-schedules.courses.filtered');
         
+        Route::delete('/staffs/bulk-delete', [StaffManagementController::class, 'bulkDestroy'])->name('staffs.bulk-delete');
         Route::resources([
             'faculties' => FacultyController::class,
             'departments' => DepartmentController::class,

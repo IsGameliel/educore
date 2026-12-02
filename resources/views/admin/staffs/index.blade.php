@@ -92,11 +92,20 @@
                         @unless($archived)<a href="{{ route('admin.staffs.create') }}" class="btn btn-success">Add New Staff</a>@endunless
                     </div>
 
+                    <form id="bulk-staff-action" action="{{ route('admin.staffs.bulk-delete') }}" method="POST" class="mt-3">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="archived" value="{{ $archived ? 1 : 0 }}">
+                        <button id="bulk-staff-submit" type="submit" class="btn btn-danger" disabled>{{ $archived ? 'Delete permanently selected' : 'Deactivate selected' }}</button>
+                        <span id="bulk-staff-count" class="text-muted ms-2">0 selected</span>
+                    </form>
+
                     <!-- Table container for horizontal scrolling -->
                     <div style="overflow-x: auto; margin-top: 20px;">
                         <table class="table table-bordered">
                             <thead>
                                 <tr>
+                                    <th><input type="checkbox" id="select-all-staff" aria-label="Select all staff on this page"></th>
                                     <th>Name</th>
                                     <th>Usertype</th>
                                     <th>Email</th>
@@ -107,6 +116,7 @@
                             <tbody>
                                 @forelse($staffs as $staff)
                                     <tr>
+                                        <td><input type="checkbox" class="staff-selection" name="staff_ids[]" value="{{ $staff->id }}" form="bulk-staff-action" aria-label="Select {{ $staff->name }}"></td>
                                         <td>{{ $staff->name }}</td>
                                         <td>{{ $staff->usertype }}</td>
                                         <td>{{ $staff->email }}</td>
@@ -132,7 +142,7 @@
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="5" class="text-center">{{ $archived ? 'No archived staff accounts.' : 'No active staff accounts.' }}</td></tr>
+                                    <tr><td colspan="6" class="text-center">{{ $archived ? 'No archived staff accounts.' : 'No active staff accounts.' }}</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -146,4 +156,36 @@
         </div>
         </div>
     </div>
+@endsection
+
+@section('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const checkboxes = Array.from(document.querySelectorAll('.staff-selection'));
+    const selectAll = document.getElementById('select-all-staff');
+    const submit = document.getElementById('bulk-staff-submit');
+    const countLabel = document.getElementById('bulk-staff-count');
+    const form = document.getElementById('bulk-staff-action');
+    const archived = form.querySelector('input[name="archived"]').value === '1';
+    const update = () => {
+        const count = checkboxes.filter(box => box.checked).length;
+        submit.disabled = count === 0;
+        countLabel.textContent = `${count} selected`;
+        selectAll.checked = count > 0 && count === checkboxes.length;
+        selectAll.indeterminate = count > 0 && count < checkboxes.length;
+    };
+    selectAll.addEventListener('change', () => {
+        checkboxes.forEach(box => { box.checked = selectAll.checked; });
+        update();
+    });
+    checkboxes.forEach(box => box.addEventListener('change', update));
+    form.addEventListener('submit', event => {
+        const count = checkboxes.filter(box => box.checked).length;
+        const action = archived ? 'permanently delete' : 'deactivate';
+        if (!count || !window.confirm(`Are you sure you want to ${action} ${count} selected staff account(s)?${archived ? ' This cannot be undone.' : ' Their institutional records will be retained.'}`)) {
+            event.preventDefault();
+        }
+    });
+});
+</script>
 @endsection
