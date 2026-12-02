@@ -6,6 +6,7 @@
             ['Upload Results', 'academic.upload', ['academic.upload', 'academic.results.storeUpload', 'academic.results.template.*'], 'mdi-upload'],
         ],
         'Academic Records' => [
+            ['Bulk Course Registration', 'admin.course-registrations.bulk', ['admin.course-registrations.bulk*'], 'mdi-account-multiple-plus'],
             ['Result Appeals', 'academic.appeals', ['academic.appeals*'], 'mdi-comment-alert-outline'],
             ['Transcripts', 'academic.transcripts', ['academic.transcripts*'], 'mdi-file-document'],
             ['Academic Reports', 'academic.reports', ['academic.reports*'], 'mdi-chart-bar'],

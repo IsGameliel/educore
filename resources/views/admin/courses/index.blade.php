@@ -62,6 +62,10 @@
 .course-status-select { min-width: 132px; border-color: #d7deea; font-weight: 600; }
 .course-status-feedback { display: block; min-height: 15px; margin: 3px 2px 0; color: #16804a; font-size: .68rem; line-height: 1.2; }
 .course-status-feedback.is-error { color: #b42318; }
+.course-code-form { min-width: 110px; }
+.course-code-input { min-width: 100px; max-width: 130px; padding: .25rem .4rem; font-weight: 600; }
+.course-code-feedback { display: block; min-height: 15px; margin: 3px 2px 0; color: #16804a; font-size: .68rem; line-height: 1.2; }
+.course-code-feedback.is-error { color: #b42318; }
 
 /* Responsive tweaks */
 @media (max-width:767px){
@@ -182,7 +186,15 @@
                             @forelse($courses as $course)
                                 <tr id="course-{{ $course->id }}">
                                     <td><input type="checkbox" name="course_ids[]" value="{{ $course->id }}" form="bulk-course-delete" class="course-selection" aria-label="Select {{ $course->code }} {{ $course->title }}"></td>
-                                    <td class="fw-semibold">{{ $course->code }}</td>
+                                    <td>
+                                        <form class="course-code-form" method="POST" action="{{ route('admin.courses.code.update', $course) }}" data-course-code-form>
+                                            @csrf
+                                            @method('PATCH')
+                                            <label class="visually-hidden" for="course-code-{{ $course->id }}">Course code for {{ $course->title }}</label>
+                                            <input id="course-code-{{ $course->id }}" name="code" type="text" maxlength="15" required value="{{ $course->code }}" class="form-control form-control-sm course-code-input fw-semibold" data-initial-code="{{ $course->code }}" aria-describedby="course-code-feedback-{{ $course->id }}">
+                                            <span id="course-code-feedback-{{ $course->id }}" class="course-code-feedback" role="status" aria-live="polite"></span>
+                                        </form>
+                                    </td>
                                     <td>{{ $course->title }}</td>
                                     <td>{{ $course->credit_unit }}</td>
                                     <td>
@@ -328,6 +340,76 @@ document.addEventListener('DOMContentLoaded', function () {
                 feedback.classList.add('is-error');
             } finally {
                 select.disabled = false;
+            }
+        });
+    });
+    document.querySelectorAll('[data-course-code-form]').forEach(form => {
+        const input = form.querySelector('input[name="code"]');
+        const feedback = form.querySelector('[role="status"]');
+        let previousValue = input.value;
+        let saveInProgress = false;
+
+        async function saveCode() {
+            const value = input.value.trim();
+            if (saveInProgress || value === previousValue) return;
+            if (!value) {
+                feedback.textContent = 'Course code is required.';
+                feedback.classList.add('is-error');
+                input.value = previousValue;
+                return;
+            }
+
+            saveInProgress = true;
+            const payload = new FormData(form);
+            input.disabled = true;
+            feedback.textContent = 'Saving…';
+            feedback.classList.remove('is-error');
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value,
+                    },
+                    body: payload,
+                    credentials: 'same-origin',
+                });
+                if (!response.ok) {
+                    let message = `Save failed (${response.status}).`;
+                    try {
+                        const problem = await response.json();
+                        message = Object.values(problem.errors || {}).flat()[0] || problem.message || message;
+                    } catch (_) {}
+                    throw new Error(message);
+                }
+
+                const result = await response.json();
+                previousValue = result.code;
+                input.value = previousValue;
+                input.dataset.initialCode = previousValue;
+                feedback.textContent = 'Saved';
+                window.setTimeout(() => { feedback.textContent = ''; }, 1800);
+            } catch (error) {
+                input.value = previousValue;
+                feedback.textContent = error.message || 'Could not save this course code. Try again.';
+                feedback.classList.add('is-error');
+            } finally {
+                input.disabled = false;
+                saveInProgress = false;
+            }
+        }
+
+        input.addEventListener('change', saveCode);
+        input.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                input.blur();
+            }
+            if (event.key === 'Escape') {
+                input.value = previousValue;
+                input.blur();
             }
         });
     });
