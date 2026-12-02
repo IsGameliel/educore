@@ -203,14 +203,12 @@ class StaffManagementController extends Controller
         $retained = 0;
         foreach ($staff as $account) {
             if (! $archived) {
-                $account->delete();
-                $deleted++;
+                $account->delete() ? $deleted++ : $retained++;
                 continue;
             }
 
             try {
-                $account->forceDelete();
-                $deleted++;
+                $account->forceDelete() ? $deleted++ : $retained++;
             } catch (QueryException) {
                 $retained++;
             }
