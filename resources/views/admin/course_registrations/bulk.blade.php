@@ -19,7 +19,7 @@
             @elseif($courses->isEmpty())<div class="alert alert-info">No courses are available for this department, level, session and semester.</div>
             @else
                 @if($usingOtherSessionCatalog)
-                    <div class="alert alert-warning"><strong>No exact {{ $session }} course records matched.</strong> These courses were found for the same department, level and semester under another or unassigned session. Check the source session below. You must confirm they are valid for {{ $session }} before registering.</div>
+                    <div class="alert alert-warning">Some courses come from a different or unassigned catalog session. The selected academic session ({{ $session }}) is where registrations will be saved; the catalog session shown in the table is only the course offering source. Confirm these courses are valid for {{ $session }} before registering.</div>
                 @endif
                 <form method="POST" action="{{ route('admin.course-registrations.bulk.store') }}">@csrf
                     <input type="hidden" name="department_id" value="{{ $departmentId }}"><input type="hidden" name="session" value="{{ $session }}"><input type="hidden" name="level" value="{{ $level }}"><input type="hidden" name="semester" value="{{ $semester }}">

@@ -48,13 +48,25 @@ class AdminCourseRegistrationController extends Controller
                 ->whereRaw('LOWER(TRIM(semester)) = ?', [strtolower(trim($semester))]);
             $courses = (clone $courseQuery)->where('academic_session_id', $academicSessionId)
                 ->with('academicSession')->orderBy('code')->get();
+            if ($includeCarryover) {
+                // A current session can have its regular level courses while the
+                // previous-level carryover course only exists in an older catalog.
+                // Include those lower-level offerings alongside current offerings.
+                $olderCarryoverCourses = Courses::where('department_id', $departmentId)
+                    ->whereRaw('TRIM(level) = ?', [(string) ((int) $level - 100)])
+                    ->whereRaw('LOWER(TRIM(semester)) = ?', [strtolower(trim($semester))])
+                    ->where(function ($query) use ($academicSessionId) {
+                        $query->where('academic_session_id', '!=', $academicSessionId)->orWhereNull('academic_session_id');
+                    })->with('academicSession')->orderBy('code')->get();
+                $courses = $courses->merge($olderCarryoverCourses)->unique('id')->sortBy('code')->values();
+            }
             if ($courses->isEmpty()) {
                 // Keep the workflow usable when a school has not copied its catalog
                 // forward yet, while exposing the source session and requiring explicit
                 // confirmation before those courses can be saved for the chosen session.
                 $courses = $courseQuery->with('academicSession')->orderBy('code')->get();
-                $usingOtherSessionCatalog = $courses->isNotEmpty();
             }
+            $usingOtherSessionCatalog = $courses->contains(fn ($course) => (int) $course->academic_session_id !== (int) $academicSessionId);
         }
         return view('admin.course_registrations.bulk', compact('sessions', 'departments', 'session', 'semester', 'departmentId', 'level', 'students', 'courses', 'usingOtherSessionCatalog', 'includeCarryover'));
     }
@@ -74,6 +86,10 @@ class AdminCourseRegistrationController extends Controller
         }
         $academicSessionId = AcademicSession::where('name', $data['session'])->value('id');
         $includeCarryover = $request->boolean('include_carryover') && (int) $data['level'] > 100;
+        $activeSession = AcademicSession::currentName();
+        if ($includeCarryover && $activeSession && $data['session'] !== $activeSession) {
+            return back()->withInput()->withErrors(['session' => "Carryover courses must be registered in the active session ({$activeSession}). Select that session and submit again."]);
+        }
         $courses = Courses::whereIn('id', $data['course_ids'])->where('department_id', $data['department_id'])
             ->where(function ($query) use ($data, $includeCarryover) {
                 $query->whereRaw('TRIM(level) = ?', [(string) $data['level']]);
@@ -91,7 +107,7 @@ class AdminCourseRegistrationController extends Controller
             return back()->withInput()->withErrors(['confirm_other_session_catalog' => 'Some selected courses belong to a different academic session. Review their source session and explicitly confirm before registering them for this session.']);
         }
         $catalogSessionIds = $courses->pluck('academic_session_id')->filter()->unique()->values();
-        $count = DB::transaction(function () use ($request, $data, $students, $courses, $academicSessionId, $catalogSessionIds) {
+        $count = DB::transaction(function () use ($request, $data, $students, $courses, $academicSessionId, $catalogSessionIds, $includeCarryover) {
             $created = 0;
             foreach ($students as $student) {
                 User::whereKey($student->id)->lockForUpdate()->firstOrFail();
@@ -133,8 +149,19 @@ class AdminCourseRegistrationController extends Controller
                             throw \Illuminate\Validation\ValidationException::withMessages(['course_ids' => "{$student->name} is missing prerequisite {$prerequisite->code} for {$course->code}."]);
                         }
                     }
+                    $isCarryoverCourse = $includeCarryover && (int) trim($course->level) < (int) $data['level'];
+                    $previousResult = $isCarryoverCourse
+                        ? \App\Models\Result::where('user_id', $student->id)->where('department_id', $course->department_id)
+                            ->where('course_code', $course->code)->where('semester', $data['semester'])
+                            ->where('workflow_status', 'published')->where('outcome_status', 'graded')
+                            ->where('session', '<', $data['session'])->orderByDesc('session')->orderByDesc('attempt_number')->first()
+                        : null;
+                    if ($previousResult && (float) $previousResult->grade_point !== 0.0) {
+                        $previousResult = null;
+                    }
                     $registration = CourseRegistration::create(['user_id' => $student->id, 'acted_by' => $request->user()->id,
                         'course_id' => $course->id, 'semester' => $data['semester'], 'session' => $data['session'],
+                        'is_carryover' => $isCarryoverCourse, 'previous_result_id' => $previousResult?->id,
                         'registration_date' => now(), 'status' => 'registered']);
                     ActivityLogger::log($request->user(), 'registration_created', "Registered {$student->name} for {$course->code} - {$course->title} ({$data['semester']} Semester, {$data['session']})", [
                         'subject' => $registration, 'target_user' => $student, 'department_id' => $course->department_id,
@@ -142,7 +169,17 @@ class AdminCourseRegistrationController extends Controller
                     ]);
                     $created++;
                 }
-                foreach ($existing as $registration) {
+                foreach ($existing as $courseId => $registration) {
+                    $course = $courses->firstWhere('id', $courseId);
+                    $isCarryoverCourse = $includeCarryover && $course && (int) trim($course->level) < (int) $data['level'];
+                    if ($isCarryoverCourse && ! $registration->is_carryover) {
+                        $registration->update(['is_carryover' => true, 'acted_by' => $request->user()->id]);
+                        ActivityLogger::log($request->user(), 'carryover_registered', "Marked {$student->name}'s {$course->code} registration as a carryover", [
+                            'subject' => $registration, 'target_user' => $student, 'department_id' => $course->department_id,
+                            'properties' => ['course_id' => $course->id, 'course_code' => $course->code, 'session' => $data['session'], 'semester' => $data['semester'], 'level' => $course->level],
+                        ]);
+                        $created++;
+                    }
                     if (in_array($registration->status, ['withdrawn', 'rejected'], true)) {
                         $registration->update(['status' => 'registered', 'acted_by' => $request->user()->id]);
                         $created++;
@@ -420,13 +457,17 @@ class AdminCourseRegistrationController extends Controller
             'session' => ['required', 'exists:academic_sessions,name'],
             'department_id' => ['required', 'exists:departments,id'],
             'level' => ['required', 'in:100,200,300,400,500,600'],
+            'registration_session' => ['required', 'exists:academic_sessions,name'],
             'semester' => ['required', 'in:First,Second'],
             'course_ids' => ['required', 'array', 'min:1'],
             'course_ids.*' => ['required', 'integer', 'distinct', 'exists:courses,id'],
         ]);
+        // The course offering session is the historical catalog source. Carryovers
+        // must be registered in the globally active session, regardless of the
+        // historical session selected in the surrounding admin page.
         $registrationSession = AcademicSession::currentName();
         if (! $registrationSession) {
-            return back()->withInput()->withErrors(['session' => 'There is no active academic session to register this course into.']);
+            return back()->withInput()->withErrors(['registration_session' => 'There is no active academic session to register this carryover into.']);
         }
         $studentLevel = \App\Services\Academic\StudentSessionLevel::find($student, $registrationSession);
         if (! $studentLevel || (int) $data['level'] >= (int) $studentLevel) {
