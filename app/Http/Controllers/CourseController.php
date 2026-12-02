@@ -345,6 +345,36 @@ class CourseController extends Controller
         return back()->with('success', 'Course status updated successfully.');
     }
 
+    public function updateCode(Request $request, Courses $course)
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:15'],
+        ]);
+
+        $previousCode = $course->code;
+        $course->update(['code' => trim($validated['code'])]);
+
+        if ($previousCode !== $course->code) {
+            ActivityLogger::log($request->user(), 'course_updated',
+                "Changed {$course->title} course code from {$previousCode} to {$course->code}.", [
+                    'subject' => $course,
+                    'department_id' => $course->department_id,
+                    'properties' => [
+                        'course_id' => $course->id,
+                        'old_course_code' => $previousCode,
+                        'course_code' => $course->code,
+                        'course_title' => $course->title,
+                    ],
+                ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['code' => $course->code]);
+        }
+
+        return back()->with('success', 'Course code updated successfully.');
+    }
+
     /**
      * Remove the specified course from storage.
      */
