@@ -186,4 +186,43 @@ class StaffManagementController extends Controller
 
         return redirect()->route('admin.staffs.index', ['archived' => 1])->with('success', 'Staff account permanently deleted.');
     }
+
+    public function bulkDestroy(Request $request)
+    {
+        $data = $request->validate([
+            'staff_ids' => ['required', 'array', 'min:1'],
+            'staff_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
+            'archived' => ['required', 'boolean'],
+        ]);
+        $archived = (bool) $data['archived'];
+        $query = User::whereNot('usertype', 'student')->whereIn('id', $data['staff_ids']);
+        $staff = $archived ? $query->onlyTrashed()->get() : $query->get();
+        abort_if($staff->count() !== count($data['staff_ids']), 422, 'One or more selected accounts are unavailable for this action. Refresh and try again.');
+
+        $deleted = 0;
+        $retained = 0;
+        foreach ($staff as $account) {
+            if (! $archived) {
+                $account->delete();
+                $deleted++;
+                continue;
+            }
+
+            try {
+                $account->forceDelete();
+                $deleted++;
+            } catch (QueryException) {
+                $retained++;
+            }
+        }
+
+        $message = $archived
+            ? "Permanently deleted {$deleted} archived staff account(s)."
+            : "Deactivated {$deleted} staff account(s). Institutional records have been retained.";
+        if ($retained > 0) {
+            $message .= " {$retained} account(s) were retained because institutional records still reference them.";
+        }
+
+        return redirect()->route('admin.staffs.index', $archived ? ['archived' => 1] : [])->with('success', $message);
+    }
 }
