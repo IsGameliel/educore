@@ -84,7 +84,7 @@
 
             <div class="top-actions d-flex flex-wrap align-items-center gap-2">
                 <a href="{{ route('admin.courses.create') }}" class="btn brand-cta btn-sm"><i class="mdi mdi-plus me-1"></i> Add New Course</a>
-                <a href="{{ route('admin.courses.export', array_merge(request()->only(['title', 'department_id', 'department', 'academic_session_id']), ['filtered' => 1])) }}" class="btn btn-outline-primary btn-sm"><i class="mdi mdi-file-download-outline me-1"></i> Export filtered</a>
+                <a href="{{ route('admin.courses.export', array_merge(request()->only(['code', 'title', 'department_id', 'department', 'academic_session_id']), ['filtered' => 1])) }}" class="btn btn-outline-primary btn-sm"><i class="mdi mdi-file-download-outline me-1"></i> Export filtered</a>
                 <a href="{{ route('admin.courses.export') }}" class="btn btn-outline-success btn-sm"><i class="mdi mdi-file-excel me-1"></i> Export all</a>
                 <form action="{{ route('admin.courses.import') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap align-items-center gap-2">
                     @csrf
@@ -102,6 +102,10 @@
                 {{-- Filter bar --}}
                 <form method="GET" action="{{ route('admin.courses.index') }}">
                     <div class="row g-2 mb-3 align-items-end">
+                        <div class="col-md-3">
+                            <label class="form-label small">Search by Course Code</label>
+                            <input name="code" value="{{ request('code') }}" type="search" class="form-control form-control-sm" placeholder="Course code">
+                        </div>
                         <div class="col-md-4">
                             <label class="form-label small">Search by Title</label>
                             <input name="title" value="{{ request('title') }}" type="text" class="form-control form-control-sm" placeholder="Course title">

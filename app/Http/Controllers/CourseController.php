@@ -30,6 +30,10 @@ class CourseController extends Controller
 
         $query = Courses::with(['department', 'academicSession'])->latest('id');
 
+        if ($request->filled('code')) {
+            $query->where('code', 'like', "%{$request->code}%");
+        }
+
         if ($request->filled('title')) {
             $query->where('title', 'like', "%{$request->title}%");
         }
