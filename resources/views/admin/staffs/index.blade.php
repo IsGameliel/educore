@@ -84,7 +84,13 @@
             <!-- Registration Form -->
             <div class="card">
                 <div class="card-body">
-                    <a href="{{ route('admin.staffs.create') }}" class="btn btn-primary">Add New Staff</a>
+                    @if(session('success'))<div class="alert alert-success mt-3" role="status">{{ session('success') }}</div>@endif
+                    @if(session('error'))<div class="alert alert-danger mt-3" role="alert">{{ session('error') }}</div>@endif
+                    <div class="d-flex gap-2">
+                        <a href="{{ route('admin.staffs.index') }}" class="btn {{ !$archived ? 'btn-primary' : 'btn-outline-primary' }}">Active Staff</a>
+                        <a href="{{ route('admin.staffs.index', ['archived' => 1]) }}" class="btn {{ $archived ? 'btn-primary' : 'btn-outline-primary' }}">Archived Staff</a>
+                        @unless($archived)<a href="{{ route('admin.staffs.create') }}" class="btn btn-success">Add New Staff</a>@endunless
+                    </div>
 
                     <!-- Table container for horizontal scrolling -->
                     <div style="overflow-x: auto; margin-top: 20px;">
@@ -99,7 +105,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach($staffs as $staff)
+                                @forelse($staffs as $staff)
                                     <tr>
                                         <td>{{ $staff->name }}</td>
                                         <td>{{ $staff->usertype }}</td>
@@ -112,15 +118,22 @@
                                             @endif
                                         </td>
                                         <td>
-                                            <a href="{{ route('admin.staffs.edit', $staff->id) }}" class="btn btn-warning">Edit</a>
-                                            <form action="{{ route('admin.staffs.destroy', $staff->id) }}" method="POST" class="d-inline">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-danger" onclick="return confirm('Deactivate this staff account? Institutional records will be retained.')">Deactivate</button>
-                                            </form>
+                                            @if($archived)
+                                                <form action="{{ route('admin.staffs.restore', $staff->id) }}" method="POST" class="d-inline">@csrf<button type="submit" class="btn btn-outline-success">Restore</button></form>
+                                                <form action="{{ route('admin.staffs.permanent-delete', $staff->id) }}" method="POST" class="d-inline">@csrf @method('DELETE')<button type="submit" class="btn btn-danger" onclick="return confirm('Permanently delete {{ addslashes($staff->name) }}? This cannot be undone, and accounts referenced by institutional records will be kept.')">Delete permanently</button></form>
+                                            @else
+                                                <a href="{{ route('admin.staffs.edit', $staff->id) }}" class="btn btn-warning">Edit</a>
+                                                <form action="{{ route('admin.staffs.destroy', $staff->id) }}" method="POST" class="d-inline">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-danger" onclick="return confirm('Deactivate this staff account? Institutional records will be retained.')">Deactivate</button>
+                                                </form>
+                                            @endif
                                         </td>
                                     </tr>
-                                @endforeach
+                                @empty
+                                    <tr><td colspan="5" class="text-center">{{ $archived ? 'No archived staff accounts.' : 'No active staff accounts.' }}</td></tr>
+                                @endforelse
                             </tbody>
                         </table>
                     </div>

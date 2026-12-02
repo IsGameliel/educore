@@ -430,6 +430,8 @@ Route::middleware([
             '/students' => StudentManagementController::class,
             '/staffs' => StaffManagementController::class,
         ]);
+        Route::post('/staffs/{staff}/restore', [StaffManagementController::class, 'restore'])->withTrashed()->name('staffs.restore');
+        Route::delete('/staffs/{staff}/permanent', [StaffManagementController::class, 'forceDestroy'])->withTrashed()->name('staffs.permanent-delete');
 
         Route::prefix('academic-sessions')->name('academic-sessions.')->group(function () {
             Route::get('/{academicSession}/review', [AcademicSessionController::class, 'review'])->name('review');
