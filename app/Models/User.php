@@ -34,6 +34,12 @@ class User extends Authenticatable implements \Illuminate\Contracts\Auth\MustVer
 
     public function delete()
     {
+        // SoftDeletes::forceDelete() delegates to delete() while forceDeleting is
+        // true. Bypass the archive guard so the hard delete actually runs.
+        if ($this->isForceDeleting()) {
+            return parent::delete();
+        }
+
         return DB::transaction(function () {
             $current = static::withTrashed()->whereKey($this->getKey())->lockForUpdate()->first();
             if (! $current || $current->trashed()) {
