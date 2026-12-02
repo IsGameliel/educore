@@ -55,18 +55,21 @@
                     </div>
 
                     <div class="mb-3" id="course-assignment-group" style="{{ old('usertype', $staff->usertype) === 'lecturer' ? '' : 'display: none;' }}">
-                        <label for="course_ids" class="form-label">Assigned Courses</label>
+                        <label for="course-search" class="form-label">Assigned Courses</label>
                         @php
                             $selectedCourses = old('course_ids', $staff->assignedCourses->pluck('id')->all());
                         @endphp
-                        <select name="course_ids[]" id="course_ids" class="form-control" multiple size="8">
+                        <input type="search" id="course-search" class="form-control mb-2" placeholder="Search by course code or title" autocomplete="off">
+                        <div class="course-options border rounded p-2" style="max-height: 260px; overflow-y: auto;">
                             @foreach ($courses as $course)
-                                <option value="{{ $course->id }}" {{ in_array($course->id, $selectedCourses) ? 'selected' : '' }}>
-                                    {{ $course->code }} - {{ $course->title }} ({{ $course->department->name ?? 'N/A' }})
-                                </option>
+                                <label class="course-option d-flex align-items-center gap-2 py-1" data-search="{{ strtolower($course->code.' '.$course->title.' '.($course->department->name ?? '')) }}">
+                                    <input type="checkbox" name="course_ids[]" value="{{ $course->id }}" {{ in_array($course->id, $selectedCourses) ? 'checked' : '' }}>
+                                    <span>{{ $course->code }} - {{ $course->title }} ({{ $course->department->name ?? 'N/A' }})</span>
+                                </label>
                             @endforeach
-                        </select>
-                        <small class="form-text text-muted">Only lecturers can manage assigned course results.</small>
+                            <p class="course-no-results text-muted small mb-0 d-none">No matching courses.</p>
+                        </div>
+                        <small class="form-text text-muted">Search by course code or title, then select one or more courses.</small>
                     </div>
 
                     <button type="submit" class="btn btn-primary">Update</button>
@@ -78,6 +81,8 @@
 </div>
 
 @endsection
+
+@section('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const editStaffTypeSelect = document.getElementById('usertype');
@@ -93,5 +98,20 @@
 
         editStaffTypeSelect.addEventListener('change', toggleEditCourseAssignment);
         toggleEditCourseAssignment();
+
+        const courseSearch = document.getElementById('course-search');
+        const courseOptions = Array.from(document.querySelectorAll('.course-option'));
+        const noResults = document.querySelector('.course-no-results');
+        courseSearch.addEventListener('input', function () {
+            const term = this.value.trim().toLocaleLowerCase();
+            let visible = 0;
+            courseOptions.forEach(option => {
+                const matches = option.dataset.search.includes(term);
+                option.classList.toggle('d-none', !matches);
+                if (matches) visible++;
+            });
+            noResults.classList.toggle('d-none', visible > 0);
+        });
     });
 </script>
+@endsection
