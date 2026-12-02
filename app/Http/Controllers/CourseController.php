@@ -70,7 +70,7 @@ class CourseController extends Controller
     {
         // Validate input data
         $validated = $request->validate([
-            'code' => 'required|string|max:10',
+            'code' => 'required|string|max:15',
             'title' => 'required|string|max:255',
             'credit_unit' => 'required|integer|min:1|max:10',
             'course_status' => 'sometimes|required|in:Elective,Required,Compulsory',
@@ -179,7 +179,7 @@ class CourseController extends Controller
     public function update(Request $request, Courses $course)
     {
         $validated = $request->validate([
-            'code' => 'required|string|max:10',
+            'code' => 'required|string|max:15',
             'title' => 'required|string|max:255',
             'credit_unit' => 'required|integer|min:1|max:10',
             'course_status' => 'sometimes|required|in:Elective,Required,Compulsory',

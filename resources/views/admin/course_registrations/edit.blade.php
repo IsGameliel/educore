@@ -208,7 +208,7 @@
 
                 <div class="p-3 border-bottom">
                     <h5 class="mb-1">Add courses from the previous level</h5>
-                    <p class="helper-text">Choose a previous level, department, and course offering session. Matching courses will be registered into the active session ({{ $activeSessionName }}). The Added marker only applies when the course is already registered in that active session. A course must have an earlier published failed result to be labeled as a carryover.</p>
+                    <p class="helper-text">Choose a previous level, department, and course offering session. Matching courses will be registered into the active session ({{ $activeSessionName }}). The Added marker applies when the course is already registered in that session. A course must have an earlier published failed result to be linked to a failed result.</p>
                     <form method="GET" action="{{ route('admin.course-registrations.edit', $student->id) }}" class="row g-2 align-items-end mb-3">
                         <input type="hidden" name="session" value="{{ $session }}">
                         <input type="hidden" name="semester" value="{{ $semester }}">
@@ -248,6 +248,7 @@
                         <form method="POST" action="{{ route('admin.course-registrations.previous-level-courses.store', $student->id) }}">
                             @csrf
                             <input type="hidden" name="session" value="{{ $previousSession }}">
+                            <input type="hidden" name="registration_session" value="{{ $activeSessionName }}">
                             <input type="hidden" name="semester" value="{{ $semester }}">
                             <input type="hidden" name="department_id" value="{{ $previousDepartmentId }}">
                             <input type="hidden" name="level" value="{{ $previousLevel }}">

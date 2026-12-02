@@ -42,7 +42,7 @@ class CourseImport implements ToCollection, WithHeadingRow
             ];
 
             $validator = Validator::make($data, [
-                'code' => ['required', 'string', 'max:10'],
+                'code' => ['required', 'string', 'max:15'],
                 'title' => ['required', 'string', 'max:255'],
                 'course_status' => ['required', Rule::in(Courses::STATUSES)],
                 'credit_unit' => ['required', 'integer', 'min:1', 'max:10'],
