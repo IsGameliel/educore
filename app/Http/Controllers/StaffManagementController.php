@@ -8,16 +8,22 @@ use App\Models\Courses;
 use App\Support\AccountCredentialMailer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Database\QueryException;
 
 class StaffManagementController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $staffs = User::whereNot('usertype', 'student')->with('assignedCourses')->paginate(10);
-        return view('admin.staffs.index', compact('staffs'));
+        $archived = $request->boolean('archived');
+        $query = User::whereNot('usertype', 'student')->with('assignedCourses');
+        if ($archived) {
+            $query->onlyTrashed();
+        }
+        $staffs = $query->paginate(10)->withQueryString();
+        return view('admin.staffs.index', compact('staffs', 'archived'));
     }
 
 
@@ -157,5 +163,27 @@ class StaffManagementController extends Controller
     {
         $staff->delete();
         return redirect()->route('admin.staffs.index')->with('success', 'Staff deactivated. Institutional records have been retained.');
+    }
+
+    public function restore(User $staff)
+    {
+        abort_unless($staff->trashed() && $staff->usertype !== 'student', 404);
+        $staff->restore();
+
+        return redirect()->route('admin.staffs.index', ['archived' => 1])->with('success', 'Staff account restored.');
+    }
+
+    public function forceDestroy(User $staff)
+    {
+        abort_unless($staff->trashed() && $staff->usertype !== 'student', 404);
+
+        try {
+            $staff->forceDelete();
+        } catch (QueryException) {
+            return redirect()->route('admin.staffs.index', ['archived' => 1])
+                ->with('error', 'This account is still referenced by institutional records and cannot be permanently deleted.');
+        }
+
+        return redirect()->route('admin.staffs.index', ['archived' => 1])->with('success', 'Staff account permanently deleted.');
     }
 }
